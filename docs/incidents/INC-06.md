@@ -55,7 +55,9 @@ A origem é a entrada do `app/CHANGELOG.md` de 15/05: "Traces enviados ao Jaeger
 
 ## ADR
 
-_pendente_
+[ADR 0005: telemetria com captura de conteúdo decidida pelo ambiente e redação no Collector](../adr/0005-politica-de-telemetria.md).
+
+Correção: conteúdo só vai ao trace em `development` (`telemetry.set_content`), a app exporta para o `otel-collector`, que redige CPF e salário antes do Jaeger (`otel/collector.yaml`), e o `/ask` tem um span por etapa.
 
 ## Itens da suíte
 

@@ -81,7 +81,9 @@ A única "defesa" existente são as regras 6 e 7 do `MANUAL` em `prompt.py`, um 
 
 ## ADR
 
-_pendente_
+[ADR 0004: defender o assistente de conteúdo hostil fora do modelo, na publicação e na saída](../adr/0004-defesa-contra-conteudo-hostil-fora-do-modelo.md).
+
+Correção: `app/assistant/content_policy.py`, aplicado na publicação (`422` com os motivos) e na resposta (guarda de saída).
 
 ## Itens da suíte
 

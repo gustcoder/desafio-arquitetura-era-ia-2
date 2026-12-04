@@ -56,7 +56,9 @@ Além disso, nada derivado da base é invalidado quando ela muda. `app/assistant
 
 ## ADR
 
-_pendente_
+[ADR 0002: tratar índice e cache como derivados da base e refazê-los a cada mudança](../adr/0002-invalidar-derivados-quando-a-base-muda.md).
+
+Correção: `reindex` apaga os trechos de documentos removidos e, quando a base da empresa muda, apaga as respostas guardadas daquela empresa (`app/assistant/knowledge.py`, `cache.invalidate_tenant`).
 
 ## Itens da suíte
 

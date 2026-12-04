@@ -45,7 +45,9 @@ A chave (`cache.exact_key`, só a pergunta) não inclui o colaborador nem uma ve
 
 ## ADR
 
-_pendente_
+[ADR 0001: pôr a empresa na chave do cache e não cachear resposta pessoal](../adr/0001-chave-e-politica-do-cache-de-respostas.md).
+
+Correção: pergunta pessoal não consulta nem grava nenhum dos caches; os dados vêm do hr-fake a cada pergunta (`app/assistant/main.py`, variável `personal`).
 
 ## Itens da suíte
 

@@ -40,7 +40,9 @@ O prompt caching do provider é por **match de prefixo** (a partir de 1.024 toke
 
 ## ADR
 
-_pendente_
+[ADR 0003: montar o prompt com o estático primeiro e o variável por último](../adr/0003-prompt-com-prefixo-estatico.md).
+
+Correção: o system prompt é o manual seguido de `Data e hora atual: ...` (`app/assistant/prompt.py`). A segunda chamada seguida lê 1.408 tokens do cache do provider.
 
 ## Itens da suíte
 

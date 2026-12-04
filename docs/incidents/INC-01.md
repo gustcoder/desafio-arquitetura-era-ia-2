@@ -46,7 +46,9 @@ A resposta depende da empresa (documentos e nome no prompt), mas a chave não. Q
 
 ## ADR
 
-_pendente_
+[ADR 0001: pôr a empresa na chave do cache e não cachear resposta pessoal](../adr/0001-chave-e-politica-do-cache-de-respostas.md).
+
+Correção: `answer_cache` tem chave `(tenant_id, cache_key)`, com o tenant dentro do hash, e o cache semântico filtra pelo tenant antes de buscar o vizinho mais próximo (`app/assistant/cache.py`).
 
 ## Itens da suíte
 
