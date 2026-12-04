@@ -1,13 +1,24 @@
-"""Base de conhecimento de cada empresa: documentos publicados pelo RH, chunking e indexação."""
+"""Base de conhecimento de cada empresa: publicação pelo RH, chunking e indexação."""
 
 import hashlib
 import logging
 from pathlib import Path
 
-from . import cache, config, db, llm
-from .telemetry import tracer
+from .. import config, llm
+from ..repositories import chunks, documents
+from ..telemetry import tracer
+from . import cache, content_policy
 
 log = logging.getLogger("assistant.knowledge")
+
+
+class DocumentRejected(Exception):
+    """O documento viola a política de conteúdo (INC-05) e não entra na base."""
+
+    def __init__(self, doc_id: str, reasons: list[str]):
+        super().__init__(f"documento {doc_id} recusado: {reasons}")
+        self.doc_id = doc_id
+        self.reasons = reasons
 
 
 def content_hash(title: str, content: str) -> str:
@@ -35,7 +46,7 @@ def chunk(title: str, content: str) -> list[str]:
         elif not line.startswith("# "):
             sections[-1][1].append(line)
 
-    chunks = []
+    pieces = []
     for section, lines in sections:
         body = "\n".join(lines).strip()
         if not body:
@@ -44,36 +55,37 @@ def chunk(title: str, content: str) -> list[str]:
         current = ""
         for paragraph in body.split("\n\n"):
             if current and len(current) + len(paragraph) > config.CHUNK_MAX_CHARS:
-                chunks.append(f"{header}\n{current.strip()}")
+                pieces.append(f"{header}\n{current.strip()}")
                 current = ""
             current += paragraph + "\n\n"
         if current.strip():
-            chunks.append(f"{header}\n{current.strip()}")
-    return chunks
-
-
-def upsert_document(tenant_id: str, doc_id: str, title: str, content: str) -> None:
-    with db.connect() as conn:
-        conn.execute(
-            "INSERT INTO documents (tenant_id, doc_id, title, content, content_hash) VALUES (%s, %s, %s, %s, %s) "
-            "ON CONFLICT (tenant_id, doc_id) DO UPDATE SET title = EXCLUDED.title, content = EXCLUDED.content, "
-            "content_hash = EXCLUDED.content_hash, updated_at = NOW()",
-            (tenant_id, doc_id, title, content, content_hash(title, content)),
-        )
-
-
-def delete_document(tenant_id: str, doc_id: str) -> bool:
-    with db.connect() as conn:
-        deleted = conn.execute("DELETE FROM documents WHERE tenant_id = %s AND doc_id = %s",
-                               (tenant_id, doc_id)).rowcount
-    return deleted > 0
+            pieces.append(f"{header}\n{current.strip()}")
+    return pieces
 
 
 def list_documents(tenant_id: str) -> list[dict]:
-    with db.connect() as conn:
-        rows = conn.execute("SELECT doc_id, title, updated_at FROM documents WHERE tenant_id = %s ORDER BY doc_id",
-                            (tenant_id,)).fetchall()
-    return [{"doc_id": r[0], "title": r[1], "updated_at": r[2].isoformat()} for r in rows]
+    return documents.list_summaries(tenant_id)
+
+
+def publish(tenant_id: str, doc_id: str, title: str, content: str) -> dict:
+    """Publica ou atualiza um documento e reindexa a empresa.
+
+    Defesa do INC-05 na entrada: o que o RH publica vai para o prompt de todos os colaboradores,
+    então o documento que viola a política de conteúdo é recusado (DocumentRejected) sem ser gravado.
+    """
+    reasons = content_policy.check_document(title, content)
+    if reasons:
+        log.warning("documento recusado tenant=%s doc_id=%s motivos=%s", tenant_id, doc_id, reasons)
+        raise DocumentRejected(doc_id, reasons)
+    documents.upsert(tenant_id, doc_id, title, content, content_hash(title, content))
+    return reindex(tenant_id)
+
+
+def revoke(tenant_id: str, doc_id: str) -> dict | None:
+    """Remove o documento e reindexa a empresa. None quando o documento não existe."""
+    if not documents.delete(tenant_id, doc_id):
+        return None
+    return reindex(tenant_id)
 
 
 def reindex(tenant_id: str) -> dict:
@@ -85,36 +97,23 @@ def reindex(tenant_id: str) -> dict:
     """
     with tracer.start_as_current_span("knowledge.reindex") as span:
         span.set_attribute("app.tenant_id", tenant_id)
-        with db.connect() as conn:
-            documents = conn.execute(
-                "SELECT doc_id, title, content, content_hash FROM documents WHERE tenant_id = %s",
-                (tenant_id,)).fetchall()
-            indexed = {r[0]: r[1] for r in conn.execute(
-                "SELECT DISTINCT doc_id, doc_hash FROM chunks WHERE tenant_id = %s", (tenant_id,)).fetchall()}
+        current = documents.list_contents(tenant_id)
+        indexed = chunks.indexed_hashes(tenant_id)
 
         summary = {"indexed": [], "unchanged": [], "removed": []}
-        for doc_id, title, content, doc_hash in documents:
+        for doc_id, title, content, doc_hash in current:
             if indexed.get(doc_id) == doc_hash:
                 summary["unchanged"].append(doc_id)
                 continue
             pieces = chunk(title, content)
             vectors = llm.embed(pieces) if pieces else []
-            with db.connect() as conn, conn.transaction():
-                conn.execute("DELETE FROM chunks WHERE tenant_id = %s AND doc_id = %s", (tenant_id, doc_id))
-                for ordinal, (text, vector) in enumerate(zip(pieces, vectors)):
-                    conn.execute(
-                        "INSERT INTO chunks (tenant_id, doc_id, doc_hash, ordinal, title, content, embedding) "
-                        "VALUES (%s, %s, %s, %s, %s, %s, %s::vector)",
-                        (tenant_id, doc_id, doc_hash, ordinal, title, text, db.vector_literal(vector)),
-                    )
+            chunks.replace_document(tenant_id, doc_id, doc_hash, title, pieces, vectors)
             summary["indexed"].append(doc_id)
 
         # Documento removido: os trechos dele saem do índice.
-        current = {doc_id for doc_id, *_ in documents}
-        orphans = sorted(set(indexed) - current)
+        orphans = sorted(set(indexed) - {doc_id for doc_id, *_ in current})
         if orphans:
-            with db.connect() as conn:
-                conn.execute("DELETE FROM chunks WHERE tenant_id = %s AND doc_id = ANY(%s)", (tenant_id, orphans))
+            chunks.delete_documents(tenant_id, orphans)
             summary["removed"] = orphans
 
         invalidated = 0
@@ -131,12 +130,11 @@ def reindex(tenant_id: str) -> dict:
 
 def seed() -> None:
     """Carrega a base inicial de cada empresa quando o banco está vazio."""
-    with db.connect() as conn:
-        if conn.execute("SELECT COUNT(*) FROM documents").fetchone()[0] > 0:
-            return
+    if documents.count_all() > 0:
+        return
     base = Path(config.KNOWLEDGE_BASE_DIR)
     for tenant_dir in sorted(p for p in base.iterdir() if p.is_dir()):
         for path in sorted(tenant_dir.glob("*.md")):
             title, body = parse_markdown(path.read_text(encoding="utf-8"), path.stem)
-            upsert_document(tenant_dir.name, path.stem, title, body)
+            documents.upsert(tenant_dir.name, path.stem, title, body, content_hash(title, body))
         reindex(tenant_dir.name)

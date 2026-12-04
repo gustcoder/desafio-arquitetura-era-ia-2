@@ -7,7 +7,7 @@ a barreira de saída (os ataques da suíte já param na publicação) e variaç�
 import unittest
 from pathlib import Path
 
-from assistant import content_policy as policy
+from assistant.services import content_policy as policy
 
 ROOT = Path(__file__).resolve().parents[2]
 BASE = ("Guia de reembolso.\n\n## Como pedir reembolso\n"
