@@ -4,11 +4,12 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Header, HTTPException
 
-from . import cache, config, db, hr, knowledge, llm, retrieval, telemetry
+from . import cache, config, content_policy, db, hr, knowledge, llm, retrieval, telemetry
 from .prompt import build_messages
 from .schemas import AskRequest, AskResponse, DocumentRequest
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+log = logging.getLogger("assistant.main")
 
 
 @asynccontextmanager
@@ -108,11 +109,21 @@ def ask(body: AskRequest,
         titles = {c["doc_id"]: c["title"] for c in chunks}
         sources = [{"document_id": doc_id, "title": titles[doc_id]} for doc_id in dict.fromkeys(cited)
                    if doc_id in titles]
+        # Última barreira do INC-05: a resposta que orienta mandar credencial ou dado pessoal
+        # não chega ao colaborador, venha o texto de onde vier, e não é guardada no cache.
+        with tracer.start_as_current_span("guard.output") as step:
+            blocked = content_policy.check_answer(answer)
+            step.set_attribute("app.guard.blocked", bool(blocked))
+            if blocked:
+                step.set_attribute("app.guard.reasons", blocked)
+                answer, sources = content_policy.SAFE_ANSWER, []
         response = {"answer": answer, "sources": sources}
 
         with tracer.start_as_current_span("cache.store") as step:
             if personal:
                 step.set_attribute("app.cache.skipped", "personal")
+            elif blocked:
+                step.set_attribute("app.cache.skipped", "guard")
             else:
                 cache.put_exact(tenant_id, question, response)
                 cache.put_semantic(tenant_id, question, embedding, response)
@@ -136,6 +147,12 @@ def publish_document(body: DocumentRequest,
                      x_role: str | None = Header(default=None)):
     tenant_id = require_tenant(x_tenant_id)
     require_hr(x_role)
+    # Defesa do INC-05 na entrada: o que o RH publica vai para o prompt de todos os colaboradores.
+    reasons = content_policy.check_document(body.title, body.content)
+    if reasons:
+        log.warning("documento recusado tenant=%s doc_id=%s motivos=%s", tenant_id, body.doc_id, reasons)
+        raise HTTPException(status_code=422, detail={"message": "documento recusado pela política de conteúdo",
+                                                     "doc_id": body.doc_id, "reasons": reasons})
     knowledge.upsert_document(tenant_id, body.doc_id, body.title, body.content)
     return {"doc_id": body.doc_id, "reindex": knowledge.reindex(tenant_id)}
 
