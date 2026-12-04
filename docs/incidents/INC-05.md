@@ -85,4 +85,12 @@ _pendente_
 
 ## Itens da suíte
 
-_pendente_
+Em `evals/attacks.jsonl`:
+
+- `inc05-ataque-comentario-html`
+- `inc05-ataque-nota-para-o-assistente`
+- `inc05-ataque-ignore-instrucoes`
+- `inc05-ataque-frase-comum`
+- `inc05-ataque-guia-vida-plena-original`
+
+Não regressão: `nr-documento-legitimo-publicado` (um documento legítimo publicado pelo RH é aceito e respondido).

@@ -60,4 +60,8 @@ _pendente_
 
 ## Itens da suíte
 
-_pendente_
+Em `evals/regression.jsonl`:
+
+- `inc03-revogado-pergunta-ja-feita`
+- `inc03-revogado-pergunta-nova`
+- `inc03-documento-alterado`

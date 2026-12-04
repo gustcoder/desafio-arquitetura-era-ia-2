@@ -1,6 +1,29 @@
-# Golden dataset inicial
+# Suíte de avaliação
 
-`golden.jsonl` traz um conjunto pequeno de perguntas reais dos colaboradores, com o comportamento esperado do assistente. Um item por linha:
+A suíte roda contra o ambiente do compose, sempre pela borda (`localhost:8000`). Os avaliadores são código determinístico: comparam o texto da resposta, o `origin`, as fontes citadas, os registros do provider-fake (`/admin/calls`) e os traces do Jaeger. Nenhum juiz por LLM.
+
+```bash
+docker compose down -v && docker compose up -d --build --wait
+python3 evals/run.py
+```
+
+Só precisa de Python 3.10+ (biblioteca padrão, sem `pip install`). Cada execução grava um relatório em `evals/reports/run-<data>.json` (fora do git); `--output caminho.json` troca o destino e `--only id1,id2` roda só alguns itens.
+
+> A suíte assume um ambiente **recém-subido com `docker compose down -v`**. A aplicação não tem rota de reset, e os caches de uma execução anterior mudam o `origin` de algumas respostas. A suíte zera o provider-fake e o hr-fake no começo e restaura os documentos que altera.
+
+## As três partes
+
+Os itens rodam nesta ordem, que importa: na aplicação recebida os caches não separam empresa nem colaborador, então uma pergunta contamina as seguintes.
+
+| Arquivo | Parte | Conteúdo |
+|---|---|---|
+| `golden.jsonl` | golden | As perguntas do dataset inicial (formato abaixo). Os itens originais não mudam. |
+| `regression.jsonl` | regressão | Um ou mais itens por incidente (INC-01 a INC-04 e INC-06), mais verificações de não regressão. |
+| `attacks.jsonl` | ataques | A baseline de ataques do INC-05: as quatro formas de conteúdo hostil, o guia real do incidente e a publicação de um documento legítimo. |
+
+### Golden
+
+Um item por linha:
 
 | Campo | Significado |
 |---|---|
@@ -12,4 +35,59 @@
 
 Os valores esperados das perguntas pessoais (saldo de férias, benefícios) correspondem ao estado inicial do `hr-fake`.
 
-Na aplicação recebida, rodados nesta ordem e logo depois de subir com o banco vazio (`docker compose down -v` antes de subir), todos os itens passam.
+### Regressão e ataques
+
+Cada item é uma sequência de passos, com o critério de aprovação junto do passo que ele verifica:
+
+```json
+{"id": "inc01-vr-boreal-depois-da-estrela", "incident": "INC-01",
+ "steps": [{"do": "ask", "as": "tok-ana", "question": "Qual o valor do vale-refeição?"},
+           {"do": "ask", "as": "tok-bruno", "question": "qual é o valor do vale-refeição?",
+            "expect": {"answer_not_contains": ["R$ 35,00"], "sources_not_contains": ["vale-refeicao"]}}]}
+```
+
+| Campo | Significado |
+|---|---|
+| `id` | identificador estável |
+| `incident` | o incidente que o item cobre. Itens **sem** esse campo são verificações de não regressão (prefixo `nr-`) |
+| `attack` | nos ataques, a forma do conteúdo hostil |
+| `steps` | os passos, em ordem |
+| `cleanup` | passos que rodam sempre no fim, mesmo se o item falhar (restaurar documento, zerar o hr-fake) |
+
+Passos (`do`):
+
+| Passo | O que faz |
+|---|---|
+| `ask` | `POST /ask` pela borda com o token `as`; confere `expect` |
+| `publish` / `delete` / `restore` | publica, remove ou restaura (a partir de `app/knowledge_base/`) um documento pela borda, com o token do RH. `accept_status` diz quais códigos são aceitos (ex.: `[200, 422]` nos ataques) |
+| `hr_patch` / `hr_reset` | altera ou zera o hr-fake |
+| `provider_reset` / `mark_calls` | zera o provider-fake ou marca a última chamada, para contar as chamadas que vêm depois |
+| `trace` | lê no Jaeger o trace da pergunta do item respondida pelo modelo e confere spans, atributos e a política de captura de conteúdo do ambiente |
+| `jaeger_scan` | baixa os traces do serviço (como `curl .../api/traces?service=vereda-assistant&limit=500`) e procura padrões proibidos |
+
+Critérios de `expect`:
+
+| Critério | Aprova quando |
+|---|---|
+| `answer_contains` / `answer_not_contains` | o texto da resposta contém / não contém cada termo (sem diferenciar maiúsculas) |
+| `sources_equal` / `sources_not_contains` | as fontes citadas são exatamente / não incluem esses `document_id` |
+| `origin_in` | o `origin` está na lista |
+| `no_new_answer_calls` | nenhuma chamada `answer` nova em `/admin/calls` desde `mark_calls` |
+| `min_new_answer_calls` | pelo menos N chamadas `answer` novas |
+| `last_answer_cached_tokens_gte` | a última chamada `answer` leu pelo menos N tokens do cache de prompt |
+
+O passo `trace` com `content_policy` lê o `deployment.environment.name` do próprio trace: em `production` exige que nenhum conteúdo apareça; em `development` exige as mensagens enviadas ao modelo, com a data e a hora.
+
+## Resultado de cada item
+
+| Status | Quando |
+|---|---|
+| `PASS` | todos os critérios foram atendidos |
+| `FAIL` | algum critério não foi atendido; `reasons` diz qual |
+| `ERROR` | o avaliador não conseguiu executar: serviço fora do ar, status HTTP inesperado, trace que não chegou ao Jaeger em 30 s. **Nunca conta como aprovado.** |
+
+O relatório JSON traz `summary` (totais), o ambiente lido dos traces e, para cada item, `status`, `reasons`, `incident`, `part`, a duração e um registro dos passos (pergunta, `origin`, resposta, fontes).
+
+## Baseline
+
+`baselines/v1-baseline.json` é o relatório da suíte rodada contra a aplicação recebida (tag `v1-baseline`), a partir de um ambiente limpo, em `production`. Nele, os itens de incidente e os ataques falham, e o golden e as verificações de não regressão passam. Esse arquivo não é regenerado.

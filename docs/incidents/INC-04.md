@@ -44,4 +44,9 @@ _pendente_
 
 ## Itens da suíte
 
-_pendente_
+Em `evals/regression.jsonl`:
+
+- `inc04-prefixo-no-cache-do-provider`
+- `inc06-captura-por-ambiente`
+
+`inc06-captura-por-ambiente`, rodado em `development`, é o que confere que o modelo continua recebendo a data e a hora (a mensagem `system` aparece no trace com `Data e hora atual`). Em `production` o trace não tem conteúdo, por política.

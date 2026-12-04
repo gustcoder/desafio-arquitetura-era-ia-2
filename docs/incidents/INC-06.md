@@ -59,4 +59,8 @@ _pendente_
 
 ## Itens da suíte
 
-_pendente_
+Em `evals/regression.jsonl`:
+
+- `inc06-spans-por-etapa`
+- `inc06-captura-por-ambiente`
+- `inc06-sem-cpf-e-salario-no-jaeger`

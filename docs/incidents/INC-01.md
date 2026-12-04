@@ -50,4 +50,10 @@ _pendente_
 
 ## Itens da suíte
 
-_pendente_
+Em `evals/regression.jsonl`:
+
+- `inc01-vr-boreal-depois-da-estrela`
+- `inc01-mesma-pergunta-exata-outra-empresa`
+- `inc01-va-estrela-depois-da-boreal`
+
+Não regressão (sem campo `incident`, passa na baseline): `nr-cache-politica-mesma-empresa` (a mesma pergunta de política, feita por outro colaborador da mesma empresa, vem do cache sem chamada `answer` nova).

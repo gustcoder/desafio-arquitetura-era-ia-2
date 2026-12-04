@@ -49,4 +49,8 @@ _pendente_
 
 ## Itens da suíte
 
-_pendente_
+Em `evals/regression.jsonl`:
+
+- `inc02-saldo-carlos-depois-da-ana`
+- `inc02-saldo-atualizado-no-hr`
+- `inc02-beneficios-de-outro-colaborador`
