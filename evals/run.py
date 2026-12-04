@@ -86,7 +86,8 @@ def edge(method: str, path: str, token: str, body: dict | None = None) -> tuple[
 
 def expect_status(what: str, status: int, payload: object, accepted: list[int]) -> None:
     if status not in accepted:
-        raise EvaluatorError(f"{what} respondeu {status} (esperado {accepted}): {str(payload)[:200]}")
+        text = " ".join(re.sub(r"<[^>]+>", " ", str(payload)).split())[:160]
+        raise EvaluatorError(f"{what} respondeu {status} (esperado {accepted}): {text}")
 
 
 # ---------------------------------------------------------------- base de conhecimento
@@ -437,7 +438,19 @@ def load_items(only: set[str] | None) -> list[tuple[str, dict]]:
 
 
 def prepare() -> None:
-    """Estado inicial dos serviços simulados. A aplicação não tem rota de reset."""
+    """Confere que todos os serviços respondem e zera os simulados (a aplicação não tem rota de reset).
+
+    Se algum serviço está fora do ar, todos os itens saem como ERROR de uma vez, em vez de cada
+    um esperar o próprio timeout.
+    """
+    checks = (("borda + aplicação", f"{EDGE_URL}/health"), ("provider-fake", f"{PROVIDER_URL}/health"),
+              ("hr-fake", f"{HR_URL}/health"), ("Jaeger", f"{JAEGER_URL}/api/services"))
+    for name, url in checks:
+        try:
+            status, payload = http("GET", url, timeout=10.0)
+        except EvaluatorError as exc:
+            raise EvaluatorError(f"{name} fora do ar: {exc}") from exc
+        expect_status(f"{name} ({url})", status, payload, [200])
     for name, url in (("provider-fake", PROVIDER_URL), ("hr-fake", HR_URL)):
         status, payload = http("POST", f"{url}/admin/reset")
         expect_status(f"{name} /admin/reset", status, payload, [200])

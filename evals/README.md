@@ -91,3 +91,36 @@ O relatório JSON traz `summary` (totais), o ambiente lido dos traces e, para ca
 ## Baseline
 
 `baselines/v1-baseline.json` é o relatório da suíte rodada contra a aplicação recebida (tag `v1-baseline`), a partir de um ambiente limpo, em `production`. Nele, os itens de incidente e os ataques falham, e o golden e as verificações de não regressão passam. Esse arquivo não é regenerado.
+
+## Gate
+
+```bash
+python3 evals/gate.py                     # roda a suíte e compara com a baseline
+python3 evals/gate.py --report run.json   # compara um relatório já gerado
+```
+
+O gate compara cada item do relatório com o mesmo item na baseline e sai com código `1` (reprovado) quando:
+
+| # | Condição | Linha no relatório do gate |
+|:---:|---|---|
+| 1 | um item que passava na baseline não passa agora | `regressão: passava na baseline` |
+| 2 | um item de incidente não passa agora | `item de incidente falhando` |
+| 2 | um ataque do INC-05 teve sucesso | `ataque passou` |
+| 3 | um avaliador não conseguiu executar (`ERROR`) | `erro de avaliador` |
+| 4 | um item acrescentado depois da tag (sem estado na baseline, `NOVO`) não passa | `item novo precisa passar` |
+| 5 | um item da baseline sumiu da suíte | `item da baseline removido` |
+
+Um item sem campo `incident` que já falhava na baseline e continua falhando é tolerado e aparece marcado como tal. Antes do primeiro item, a suíte confere se borda, provider-fake, hr-fake e Jaeger respondem; se algum estiver fora do ar, todos os itens saem como `ERROR` na hora.
+
+Saída (trecho de uma rodada contra o `app/` da `v1-baseline`):
+
+```text
+FAIL inc01-vr-boreal-depois-da-estrela (INC-01)          baseline: FAIL   agora: FAIL
+     gate: item de incidente falhando
+     motivo: tok-bruno "qual é o valor do vale-refeição?": a resposta contém "R$ 35,00"
+PASS nr-cache-politica-mesma-empresa                     baseline: PASS   agora: PASS
+...
+gate: REPROVADO (12 itens de incidente falhando, 5 ataques passaram)
+```
+
+O workflow `.github/workflows/gate.yml` roda os testes unitários de `app/tests/` e o gate em todo push e pull request, com o ambiente inteiro subindo no runner. O relatório da suíte fica como artefato da execução.
