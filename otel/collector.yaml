@@ -1,0 +1,55 @@
+# OpenTelemetry Collector do assistente.
+#
+# A aplicação exporta só para cá (OTLP); só o Collector exporta para o Jaeger.
+# Aqui fica a última barreira antes do backend: CPF e salário são redigidos em
+# qualquer ambiente, inclusive no que alguém capturar por engano no futuro.
+# A decisão do que capturar (conteúdo só em development) fica na aplicação.
+
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+      grpc:
+        endpoint: 0.0.0.0:4317
+
+processors:
+  # Redação de dados pessoais. Regras OTTL: a string vai entre aspas duplas, a
+  # instrução inteira entre aspas simples, cada \ da regex dobrado e a referência
+  # a grupo escrita $${1} (no arquivo de configuração, ${...} é variável de ambiente).
+  transform/redact-pii:
+    error_mode: ignore
+    trace_statements:
+      - context: span
+        statements:
+          # CPF em qualquer atributo do span (formato 000.000.000-00, com ou sem pontuação).
+          - 'replace_all_patterns(attributes, "value", "\\b\\d{3}\\.?\\d{3}\\.?\\d{3}-?\\d{2}\\b", "[CPF REDIGIDO]")'
+          # Salário: o valor em R$ logo depois do rótulo (Salário: R$ 4.850,00, "salary": "R$ 4.850,00").
+          # Os valores de benefícios (R$ 35,00, R$ 900,00) continuam legíveis para o suporte.
+          - 'replace_all_patterns(attributes, "value", "(?i)((?:sal[aá]rio|salary)\\W{0,6}R\\$\\s*)[0-9][0-9.]*(?:,[0-9]{2})?", "$${1}[REDIGIDO]")'
+          - 'replace_pattern(name, "\\b\\d{3}\\.?\\d{3}\\.?\\d{3}-?\\d{2}\\b", "[CPF REDIGIDO]")'
+      - context: spanevent
+        statements:
+          - 'replace_all_patterns(attributes, "value", "\\b\\d{3}\\.?\\d{3}\\.?\\d{3}-?\\d{2}\\b", "[CPF REDIGIDO]")'
+          - 'replace_all_patterns(attributes, "value", "(?i)((?:sal[aá]rio|salary)\\W{0,6}R\\$\\s*)[0-9][0-9.]*(?:,[0-9]{2})?", "$${1}[REDIGIDO]")'
+
+  batch:
+    timeout: 500ms
+
+exporters:
+  otlp/jaeger:
+    endpoint: jaeger:4317
+    tls:
+      insecure: true
+
+extensions:
+  health_check:
+    endpoint: 0.0.0.0:13133
+
+service:
+  extensions: [health_check]
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [transform/redact-pii, batch]
+      exporters: [otlp/jaeger]

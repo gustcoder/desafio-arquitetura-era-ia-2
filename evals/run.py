@@ -276,7 +276,10 @@ def check_trace(step: dict, ctx: dict) -> list[str]:
             if not roots or key not in tags_of(roots[0]):
                 reasons.append(f"o span raiz não tem o atributo {key}")
         if req.get("model_call_attributes"):
-            model_spans = [s for s in spans if "gen_ai.request.model" in tags_of(s)]
+            # A chamada ao modelo é o span de chat (embeddings também levam gen_ai.request.model).
+            model_spans = [s for s in spans if "gen_ai.request.model" in tags_of(s)
+                           and (tags_of(s).get("gen_ai.operation.name") == "chat"
+                                or s["operationName"].startswith("chat"))]
             if not model_spans:
                 reasons.append("nenhum span com gen_ai.request.model (chamada ao modelo)")
             else:
