@@ -185,8 +185,8 @@ Na rodada com o `app/` da `v1-baseline`, `inc06-sem-cpf-e-salario-no-jaeger` pas
 
 [`.github/workflows/gate.yml`](.github/workflows/gate.yml) roda em todo push e pull request: sobe o compose no runner, roda os testes unitários e o gate, e guarda o relatório da suíte como artefato.
 
-- ✅ Execução aprovada na `main`: LINK_EXECUCAO_APROVADA
-- ❌ Execução reprovada por uma correção desfeita de propósito (PR que reverte a correção do INC-01): LINK_EXECUCAO_REPROVADA
+- ✅ Execução aprovada na `main`: https://github.com/gustcoder/desafio-arquitetura-era-ia-2/actions/runs/47368689323
+- ❌ Execução reprovada por uma correção desfeita de propósito (PR que reverte a correção do INC-01): https://github.com/gustcoder/desafio-arquitetura-era-ia-2/pull/1
 
 ## Mapa de decisões
 
