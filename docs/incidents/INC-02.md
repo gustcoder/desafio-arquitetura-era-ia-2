@@ -30,6 +30,8 @@ curl -s -X POST localhost:8091/admin/reset
 
 ## Causa
 
+> Arquivos e linhas da aplicação recebida (tag `v1-baseline`). Na `main` o código foi reorganizado em `services/` e `repositories/`.
+
 `app/assistant/main.py`, linhas 74-88: a resposta montada com os dados do colaborador vai para os mesmos caches compartilhados das perguntas sobre política.
 
 ```python
@@ -47,7 +49,7 @@ A chave (`cache.exact_key`, só a pergunta) não inclui o colaborador nem uma ve
 
 [ADR 0001: pôr a empresa na chave do cache e não cachear resposta pessoal](../adr/0001-chave-e-politica-do-cache-de-respostas.md).
 
-Correção: pergunta pessoal não consulta nem grava nenhum dos caches; os dados vêm do hr-fake a cada pergunta (`app/assistant/main.py`, variável `personal`).
+Correção: pergunta pessoal não consulta nem grava nenhum dos caches; os dados vêm do hr-fake a cada pergunta (`app/assistant/services/assistant.py`, variável `personal`).
 
 ## Itens da suíte
 

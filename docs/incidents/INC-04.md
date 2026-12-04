@@ -28,6 +28,8 @@ O `app/CHANGELOG.md` explica a data do relato: em **12/08** o assistente passou 
 
 ## Causa
 
+> Arquivos e linhas da aplicação recebida (tag `v1-baseline`). Na `main` o código foi reorganizado em `services/` e `repositories/`.
+
 `app/assistant/prompt.py`, linhas 66-68:
 
 ```python

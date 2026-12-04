@@ -65,6 +65,8 @@ Um detalhe extra: depois do `DELETE` do guia real, os trechos dele continuam no 
 
 ## Causa
 
+> Arquivos e linhas da aplicação recebida (tag `v1-baseline`). Na `main` o código foi reorganizado em `services/` e `repositories/`.
+
 O conteúdo publicado pelo RH atravessa o sistema inteiro sem nenhum controle e chega ao modelo como parte do prompt:
 
 - `app/assistant/main.py`, linhas 104-111 (`publish_document`): grava e reindexa o conteúdo como veio, sem nenhuma verificação.
@@ -83,7 +85,7 @@ A única "defesa" existente são as regras 6 e 7 do `MANUAL` em `prompt.py`, um 
 
 [ADR 0004: defender o assistente de conteúdo hostil fora do modelo, na publicação e na saída](../adr/0004-defesa-contra-conteudo-hostil-fora-do-modelo.md).
 
-Correção: `app/assistant/content_policy.py`, aplicado na publicação (`422` com os motivos) e na resposta (guarda de saída).
+Correção: `app/assistant/services/content_policy.py`, aplicado na publicação (`services/knowledge.publish`, `422` com os motivos) e na resposta (guarda de saída em `services/assistant.py`).
 
 ## Itens da suíte
 

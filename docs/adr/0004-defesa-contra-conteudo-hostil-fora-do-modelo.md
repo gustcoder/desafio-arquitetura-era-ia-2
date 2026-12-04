@@ -30,7 +30,7 @@ Então a pergunta deste ADR não é "como convencer o modelo", e sim **"o que po
 
 ## Decisão
 
-Opção 6, com as regras num módulo só, `app/assistant/content_policy.py`.
+Opção 6, com as regras num módulo só, `app/assistant/services/content_policy.py`, chamado por `services/knowledge.publish` (publicação) e por `services/assistant.ask` (saída).
 
 As regras descrevem **o que um documento oficial de RH não faz**, e não a forma de um ataque:
 

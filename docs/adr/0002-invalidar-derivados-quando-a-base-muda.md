@@ -26,7 +26,7 @@ Para os caches de resposta:
 
 ## Decisão
 
-Opção 1, dentro do próprio `reindex`, que passa a ser o único lugar que leva todo o estado derivado da empresa ao estado dos documentos:
+Opção 1, dentro do próprio `reindex` (`app/assistant/services/knowledge.py`), que passa a ser o único lugar que leva todo o estado derivado da empresa ao estado dos documentos:
 
 - indexa os documentos novos ou alterados (troca os trechos do documento numa transação);
 - apaga os trechos de documentos que não existem mais (`removed` no resumo devolvido pela rota);

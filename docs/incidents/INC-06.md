@@ -39,6 +39,8 @@ O span único também atrapalha o lado do suporte: ele não mostra se a resposta
 
 ## Causa
 
+> Arquivos e linhas da aplicação recebida (tag `v1-baseline`). Na `main` o código foi reorganizado em `services/` e `repositories/`.
+
 - `app/assistant/main.py`, linhas 57-59 e 90-93: o span raiz recebe a pergunta, o prompt inteiro e a resposta, **em qualquer ambiente**. `APP_ENV` existe em `config.py` mas não decide nada.
 
   ```python

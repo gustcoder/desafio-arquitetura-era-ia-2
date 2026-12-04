@@ -9,6 +9,7 @@
 ## Sumário
 
 - [Visão geral](#visão-geral)
+- [Como o trabalho foi conduzido](#como-o-trabalho-foi-conduzido)
 - [Como rodar](#como-rodar)
 - [Incidentes](#incidentes)
 - [Observabilidade](#observabilidade)
@@ -21,6 +22,10 @@
 Nenhum dos seis incidentes era bug de modelo: eram falhas da arquitetura em volta dele. A chave do cache ignorava a empresa e a pessoa, o índice não acompanhava a remoção de documentos, a data no topo do prompt quebrava o cache de prompt do provider, qualquer texto publicado pelo RH virava instrução para o modelo e o trace levava CPF e salário para o Jaeger. A correção foi tratar cada etapa como uma fronteira com regra própria. A chave do cache contém tudo de que a resposta depende, e resposta pessoal não é reaproveitada. Índice e cache são estado derivado da base e são refeitos quando ela muda. O prompt tem o estático na frente e o variável no fim. A defesa contra conteúdo hostil fica fora do modelo, na publicação e na saída. A telemetria passa por um OpenTelemetry Collector que redige dados pessoais, e o conteúdo das conversas só é capturado em `development`.
 
 Cada incidente virou itens de uma suíte de avaliação com avaliadores determinísticos em código, que roda pela borda e confere a resposta, o `origin`, as chamadas registradas no provider e os traces no Jaeger. A baseline da aplicação recebida (tag `v1-baseline`) mostra os incidentes falhando; o gate compara cada execução com ela, item a item, e reprova quando um incidente volta, quando algo que funcionava piora ou quando um avaliador não consegue rodar. O mesmo comando roda localmente e no GitHub Actions.
+
+## Como o trabalho foi conduzido
+
+O desenvolvimento contou com o apoio de um agente de IA, mas o processo foi orquestrado, guiado, acompanhado e revisado de ponta a ponta: a ordem das etapas (diagnóstico, suíte e baseline, telemetria, correções, gate e documentação), cada decisão de arquitetura registrada nos ADRs, o acompanhamento das execuções da suíte a cada correção e a revisão do código e dos documentos antes de cada commit.
 
 ## Como rodar
 
@@ -200,7 +205,13 @@ O [threat model](docs/threat-model.md) traz as fronteiras de confiança, a cober
 
 ```text
 .
-├── app/                     o assistente (FastAPI); content_policy.py é a defesa do INC-05
+├── app/
+│   ├── assistant/
+│   │   ├── main.py          só as rotas (HTTP: autenticação pela borda, códigos de resposta)
+│   │   ├── services/        regras: fluxo do /ask, política de cache, publicação e reindexação,
+│   │   │                    busca de trechos e política de conteúdo (defesa do INC-05)
+│   │   ├── repositories/    só SQL: documents, chunks (índice vetorial) e caches de resposta
+│   │   └── llm.py, hr.py, prompt.py, telemetry.py, db.py   integrações e infraestrutura
 │   └── tests/               testes unitários da política de conteúdo
 ├── otel/collector.yaml      configuração do Collector (redação)
 ├── evals/
@@ -216,5 +227,7 @@ O [threat model](docs/threat-model.md) traz as fronteiras de confiança, a cober
 │   └── threat-model.md
 └── .github/workflows/       o gate no CI
 ```
+
+A dependência vai sempre num sentido só: `main.py` → `services/` → `repositories/` → `db.py`. Nenhuma regra mora nos repositórios, e nenhuma consulta fica fora deles (o `db.py` só abre conexões e cria o schema na subida).
 
 `provider-fake/`, `hr-fake/`, `edge/`, `incidents/` e `app/knowledge_base/` estão como vieram do repositório base.

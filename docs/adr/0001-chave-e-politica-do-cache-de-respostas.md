@@ -5,7 +5,7 @@
 - Nível: software
 - Incidentes: [INC-01](../incidents/INC-01.md), [INC-02](../incidents/INC-02.md)
 
-> Nível software: a decisão fica dentro da aplicação (`cache.py`, `main.py` e o schema das tabelas de cache). Nenhum outro componente muda.
+> Nível software: a decisão fica dentro da aplicação (`services/cache.py`, `services/assistant.py`, `repositories/answer_cache.py` e o schema das tabelas de cache). Nenhum outro componente muda.
 
 ## Contexto
 
@@ -56,4 +56,4 @@ PATCH hr-fake E002 {"vacation_days": 5}
 ask tok-carlos "Quantos dias de férias eu tenho?"   -> 5 dias,  origin: model
 ```
 
-No código: `app/assistant/cache.py` (`exact_key`, `get_semantic`) e `app/assistant/main.py` (variável `personal` no `/ask`).
+No código: `app/assistant/services/cache.py` (`exact_key`, `get_semantic`), `app/assistant/repositories/answer_cache.py` (o filtro `WHERE tenant_id` nas consultas) e `app/assistant/services/assistant.py` (variável `personal`).

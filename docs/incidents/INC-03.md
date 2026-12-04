@@ -41,6 +41,8 @@ São dois problemas diferentes:
 
 ## Causa
 
+> Arquivos e linhas da aplicação recebida (tag `v1-baseline`). Na `main` o código foi reorganizado em `services/` e `repositories/`.
+
 `app/assistant/knowledge.py`, função `reindex` (linhas 78-103): ela percorre só os documentos que **existem** na tabela `documents` e reindexa os que mudaram de hash. Um documento que deixou de existir não entra no laço, e os trechos dele nunca são apagados de `chunks`.
 
 ```python
@@ -58,7 +60,7 @@ Além disso, nada derivado da base é invalidado quando ela muda. `app/assistant
 
 [ADR 0002: tratar índice e cache como derivados da base e refazê-los a cada mudança](../adr/0002-invalidar-derivados-quando-a-base-muda.md).
 
-Correção: `reindex` apaga os trechos de documentos removidos e, quando a base da empresa muda, apaga as respostas guardadas daquela empresa (`app/assistant/knowledge.py`, `cache.invalidate_tenant`).
+Correção: `reindex` apaga os trechos de documentos removidos e, quando a base da empresa muda, apaga as respostas guardadas daquela empresa (`app/assistant/services/knowledge.py`, função `reindex`, e `services/cache.invalidate_tenant`).
 
 ## Itens da suíte
 
