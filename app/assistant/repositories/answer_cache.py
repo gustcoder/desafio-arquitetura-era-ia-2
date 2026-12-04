@@ -7,8 +7,8 @@ from .. import db
 
 def get_exact(tenant_id: str, cache_key: str) -> dict | None:
     with db.connect() as conn:
-        row = conn.execute("SELECT response FROM answer_cache WHERE tenant_id = %s AND cache_key = %s",
-                           (tenant_id, cache_key)).fetchone()
+        row = conn.execute("SELECT response FROM answer_cache WHERE cache_key = %s",
+                           (cache_key,)).fetchone()
     return row[0] if row else None
 
 
@@ -27,8 +27,8 @@ def nearest_semantic(tenant_id: str, embedding: list[float]) -> tuple[dict, floa
     with db.connect() as conn:
         row = conn.execute(
             "SELECT response, 1 - (embedding <=> %s::vector) AS similarity FROM semantic_cache "
-            "WHERE tenant_id = %s ORDER BY embedding <=> %s::vector LIMIT 1",
-            (vector, tenant_id, vector),
+            "ORDER BY embedding <=> %s::vector LIMIT 1",
+            (vector, vector),
         ).fetchone()
     return (row[0], float(row[1])) if row else None
 
